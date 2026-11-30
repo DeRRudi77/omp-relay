@@ -4,7 +4,7 @@ Repo-agnostic change pipelines for omp. An orchestrator skill dispatches special
 
 | Skill | What it does |
 |---|---|
-| `/relay-feature` | investigate → implement → complexity check → test → browser verify (when runnable) → docs-sync → merge the base branch → two-lens review (threat; consumer/docs) → fix or record every finding, re-reviewing each rework → commit and PR/MR |
+| `/relay-feature` | investigate → implement → complexity check → test → browser verify (when runnable) → docs-sync → merge the base branch → two-lens review (threat; consumer/docs) → resolve blockers → commit and PR/MR |
 | `/relay-bug` | like `/relay-feature`, but a failing repro test must exist (red) before any fix is written |
 | `/relay-implement` | implement an approved plan in a worktree, no test/review/docs pipeline |
 | `/relay-review` | read-only review of a diff, branch, worktree, file, or PR/MR by two parallel reviewers (threat; consumer/docs); findings use Conventional Comments |
@@ -16,6 +16,8 @@ Repo-agnostic change pipelines for omp. An orchestrator skill dispatches special
 Agents: `relay-investigator`, `relay-bug-reproducer`, `relay-implementer`, `relay-test-writer`, `relay-verifier`, `relay-threat-reviewer`, `relay-consumer-reviewer`, `relay-docs-sync`, `relay-grug`.
 
 Both lenses use the same [review policy](plugins/relay/skills/relay-review/references/review-policy.md) instead of blanket blocking floors. Category, severity and reachability are assessed separately. The profile's `Review priorities` sets severity for matching findings, not whether they block. A finding blocks only with concrete evidence of a reachable, material defect outside any explicitly accepted risk bound.
+
+Non-blocking findings are recorded, not required rework. Relay batches blocker fixes and checks them against the evidence each reviewer said would close the finding. Substantive rework gets a delta review; meaning-preserving wording edits get a focused check. If reviewers still disagree after one targeted recheck, the maintainer decides whether to fix, reject with evidence, or accept a bounded risk. An unresolved blocker never clears because the review reached its round limit.
 
 Posting a PR/MR review requires the complete diff pinned to the merge base and head, read from local Git objects, and the complete review history. A forge-rendered diff does not establish coverage. Incomplete reviews, including when the policy cannot be loaded, are chat-only: any findings are shown without a verdict, and nothing is posted.
 

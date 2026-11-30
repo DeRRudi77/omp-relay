@@ -90,7 +90,7 @@ A rewording that keeps the meaning `holds`.
 N. path:line (severity; category; reachability)
    <label> [decorations]: <subject>
 
-   <discussion: why it matters, fix direction. Omit when the subject says it all.>
+   <discussion: affected path, material consequence and evidence that would close a blocker; fix direction if useful.>
 ```
 
 - `path:line` is the line in the **new** version of the file (the right-hand side of the diff). For a finding on a removed line, say `old:` before the line number. A finding with no single line (cross-cutting, or on code the diff did not touch) uses `path` alone, or `-` if it spans files.

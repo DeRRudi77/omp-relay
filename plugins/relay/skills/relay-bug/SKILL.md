@@ -18,7 +18,7 @@ Resolve `PROFILE` exactly as `skill://relay-feature` does (read its "Project gui
 
 ## Orchestration contract
 
-- Phases run **in order**, with `agent` set explicitly: `relay-investigator` → `relay-bug-reproducer` → `relay-implementer` → `relay-test-writer` → (`relay-verifier`, conditional) → `relay-docs-sync` → base sync (you) → `relay-threat-reviewer` + `relay-consumer-reviewer` → delta re-reviews until resolved. One `task` call per phase; each review round is one call with two `tasks[]` items, one per reviewer. Each consumes the previous phase's output. Dispatch, then wait for the result; never poll. Never substitute the bundled `scout` / `task` / `reviewer` for a named agent.
+- Phases run **in order**, with `agent` set explicitly: `relay-investigator` → `relay-bug-reproducer` → `relay-implementer` → `relay-test-writer` → (`relay-verifier`, conditional) → `relay-docs-sync` → base sync (you) → two-lens review → resolve blockers. Use one `task` call per agent phase and one batch for each two-lens review. Each consumes the previous phase's output. Dispatch, then wait for the result; never poll. Never substitute the bundled `scout` / `task` / `reviewer` for a named agent.
 - Every `task` item carries: a self-contained `task`, a `solutionSpace`, and a shared `context` containing `PROFILE` verbatim, the previous phase's output, and (once the worktree exists) this line verbatim:
 
   **"Work inside the worktree at `<WORKTREE_PATH>`. All file paths, `cwd` settings, and tool calls must target that directory, not the main checkout."**
@@ -28,7 +28,7 @@ Resolve `PROFILE` exactly as `skill://relay-feature` does (read its "Project gui
 - Run orchestration shell commands (worktree create/sync/snapshot/cleanup, `git status`, the red re-run) yourself with `bash`. Never delegate them.
 - After each phase relay a 2-4 line summary to the user. Verify what you rely on: `git -C <WORKTREE_PATH> status --short` / `diff --stat` after each code-writing phase; do not trust "green" you cannot see in the agent's output.
 - **Rework goes to the implementer.** Any change to the worktree after step 5 (a pre-existing test the fix broke, a test-writer red, a verifier finding, a reviewer finding) is a **new `task` call with `agent: "relay-implementer"`**. The orchestrator never edits files itself, even for a one-line change. The task carries: the approved plan, the repro test's path and name, the specific failure or finding verbatim, the repro-test and root-cause constraints from step 5, an instruction to touch nothing outside that scope, and the gate requirement. Afterwards verify with `git -C <WORKTREE_PATH> diff --stat`.
-- **Review findings are not yours to drop.** Every finding is resolved per step 11: fixed, deferred in the PR/MR description with a reason, or decided by the user. Never reject, narrow, or soften one on your own, and never tell the implementer to go against one.
+- **Review findings are not yours to drop.** Record them and resolve blockers per step 11. Apply the shared policy to evidence, not labels or reviewer votes.
 
 ## Workflow
 
@@ -77,7 +77,7 @@ As step 9 of `skill://relay-feature`: merge `origin/<base>` per its worktree ref
 As step 10 of `skill://relay-feature` (both reviewers, same context for both). Add to both tasks: judge whether the fix addresses the root cause or only masks the symptom, and whether the repro test would have caught the original bug. The expected-vs-actual statement and root cause go in `context` alongside the plan.
 
 ### 11. Resolve findings
-As step 11 of `skill://relay-feature`: every `issue` and every blocking finding is fixed, deferred with a reason (non-blocking only), accepted by the user with its bound, rejected by the user, or the user's call; rework tasks carry the constraints from this skill's "Rework goes to the implementer"; after rework re-run 6, 7 (if it applies) and 8, then a delta re-review that carries every finding not yet `closed` with its resolution, as that step describes. Nothing reaches step 12 unreviewed; after three delta rounds without convergence, stop and show the user the open findings.
+Follow step 11 of `skill://relay-feature`: record non-blocking findings without requiring rework, batch confirmed blockers, check their closure conditions, and escalate persistent disputes after one targeted recheck. Use this skill's steps 6–8 for any required rework checks and its "Rework goes to the implementer" constraints, including preserving the repro test. The decision to continue to step 12 is the same as in `relay-feature`.
 
 ### 12. Commit and PR/MR
 **Confirm with the user first** (`ask`); this pushes a branch and opens a PR/MR.

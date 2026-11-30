@@ -1,6 +1,6 @@
 ---
 name: relay-feature
-description: "Full change lifecycle orchestrator for any repo: investigate, implement, complexity check, test, browser verify, docs-sync, two-lens review with re-review of rework, via specialist subagents in an isolated git worktree, ending in a Conventional Commit and a PR/MR. Use for /relay-feature, build this, a ticket key or URL, or any MR-sized change. Reads the repo's .omp/relay.md profile for gate, hard rules, and conventions."
+description: "Full change lifecycle orchestrator for any repo: investigate, implement, complexity check, test, browser verify, docs-sync, two-lens review with blocker rework and focused verification, via specialist subagents in an isolated git worktree, ending in a Conventional Commit and a PR/MR. Use for /relay-feature, build this, a ticket key or URL, or any MR-sized change. Reads the repo's .omp/relay.md profile for gate, hard rules, and conventions."
 argument-hint: "<change description, or a ticket key / URL>"
 ---
 
@@ -22,7 +22,7 @@ Prefix `PROFILE` with a one-line `Source: <path(s)>` so agents know whether the 
 
 ## Orchestration contract
 
-- Phases run **in order**, with `agent` set explicitly: `relay-investigator` → `relay-implementer` → `relay-grug` → `relay-test-writer` → (`relay-verifier`, conditional) → `relay-docs-sync` → base sync (you) → `relay-threat-reviewer` + `relay-consumer-reviewer` → delta re-reviews until resolved. One `task` call per phase; each review round is one call with two `tasks[]` items, one per reviewer. Each consumes the previous phase's output. Dispatch, then wait for the result; never poll.
+- Phases run **in order**, with `agent` set explicitly: `relay-investigator` → `relay-implementer` → `relay-grug` → `relay-test-writer` → (`relay-verifier`, conditional) → `relay-docs-sync` → base sync (you) → two-lens review → resolve blockers. Use one `task` call per agent phase and one batch for each two-lens review. Each consumes the previous phase's output. Dispatch, then wait for the result; never poll.
 - Every `task` item carries: a self-contained `task`, a `solutionSpace` (how open-ended the child's problem is), and a shared `context` containing `PROFILE` verbatim, the previous phase's output, and (once the worktree exists) this line verbatim:
 
   **"Work inside the worktree at `<WORKTREE_PATH>`. All file paths, `cwd` settings, and tool calls must target that directory, not the main checkout."**
@@ -30,7 +30,7 @@ Prefix `PROFILE` with a one-line `Source: <path(s)>` so agents know whether the 
 - Remind every agent: use only the toolchain wrappers the profile names; never run forbidden host tools raw.
 - After each phase relay a 2-4 line summary to the user. Verify what you rely on: `git -C <WORKTREE_PATH> status --short` / `diff --stat` after implementer and test-writer; do not trust "green" you cannot see in the agent's output.
 - **Rework goes to the implementer.** Any change to the worktree after step 4 (applying a grug simplification, fixing a test-writer red, a verifier repro, a reviewer finding) is a **new `task` call with `agent: "relay-implementer"`**. The orchestrator never edits files itself, even for a one-line change. The task carries: the approved plan, the specific change or finding verbatim, an instruction to touch nothing outside that scope, and the gate requirement. Afterwards verify with `git -C <WORKTREE_PATH> diff --stat`.
-- **Review findings are not yours to drop.** Every finding is resolved per step 11: fixed, deferred in the PR/MR description with a reason, or decided by the user. Never reject, narrow, or soften one on your own, and never tell the implementer to go against one.
+- **Review findings are not yours to drop.** Record them and resolve blockers per step 11. Apply the shared policy to evidence, not labels or reviewer votes.
 
 ## Workflow
 
@@ -63,27 +63,30 @@ Update docs the change made inaccurate, per the profile's **Docs map**. This run
 Run "Sync with the base branch" from `skill://relay-feature/references/worktree.md` yourself. Conflicts go to `relay-implementer` as described there, then the gate. Report `base unchanged` or `merged N commits from origin/<base>`, and any conflicts resolved. Then take a snapshot (same file, "Snapshot") and record its id as `REVIEWED`.
 
 ### 10. Review: `relay-threat-reviewer` and `relay-consumer-reviewer` in parallel
+Read the installed `skill://relay-review/references/review-policy.md`, not a copy in the worktree. If it is unavailable, stop: the review is incomplete. Pass it verbatim as `POLICY`.
+
 Dispatch both in one `tasks[]` batch: **`relay-threat-reviewer`** (credential reach and its platform prerequisites, secret exposure, concurrency, replay and ordering, omitted inputs) and **`relay-consumer-reviewer`** (every prose claim and cross-reference against the code, every knob traced to its consumers, every executable example linted, every new test checked for what it would miss). Each has its own model role, so the two lenses can run on different models. Both get the same `context`:
 - `PROFILE`, whose **Review priorities** apply;
 - the approved plan, and the ticket's acceptance criteria verbatim (its "Done when" section or equivalent), if the input was a ticket;
 - the text of the ADRs and design docs from step 3;
 - the target: the full change, `git diff $(git merge-base origin/<base> HEAD)` plus the untracked files `git ls-files --others --exclude-standard` lists (docs-sync's edits included), and the worktree line.
 
-Relay both verdicts and all findings verbatim. The tables can be summarised as counts (`14 claims, 1 contradicted; 3 knobs, 1 gap`). A reviewer that ends `incomplete: review policy unavailable` gave no verdict: the round is incomplete, whatever the other reviewer said. Stop and tell the user; never treat it as a pass.
+Relay both verdicts and all findings verbatim, grouping duplicates by root cause. The tables can be summarised as counts (`14 claims, 1 contradicted; 3 knobs, 1 gap`). If either reviewer gives no verdict, including when it cannot load the policy, the round is incomplete. Stop and tell the user; never treat it as a pass.
 
 ### 11. Resolve findings
-Every finding labelled `issue`, and every `(blocking)` finding whatever its label, ends in exactly one of these:
-- **Fixed** (the default): dispatch `relay-implementer` per "Rework goes to the implementer", with the finding verbatim. When the reviewer's fix direction only narrows the problem and the finding says so, ask for the fix that closes it.
-- **Deferred** (non-blocking only): the finding's subject and a one-line reason go into the PR/MR description under "Open review findings" (step 12). A deferral is not acceptance: the finding stays open, and a later round that determines it blocking sends it back here.
-- **Accepted** (the user's decision only): the user accepts this specific residual risk and states its bound (which inputs or paths, which consequence, for how long). Record who accepted it and the quote. Without a bound it is not acceptance; ask again.
-- **Rejected** (the user's decision only): the user says the finding is wrong. Record the reason.
-- **User's call**: `ask` with the finding verbatim, your reasoning, and the options fix / defer with reason (non-blocking only) / accept with its bound / reject. Required for every blocking finding you would not fix, and for every finding you believe is wrong.
+Apply the installed policy's **Blocking** and **Resolving disagreements** sections. Give each root cause an ID and record the current disposition. For each blocker, record the affected path, material consequence and closure condition before sending it for rework.
 
-A `question` you cannot answer from the code goes to the user. A `todo` for docs goes to `relay-docs-sync`. A `suggestion` or `nitpick` is your call; name the ones you skip in the phase summary.
+- **Non-blocking:** report the finding and record any still open under "Open review findings" with a one-line reason. Labels such as `issue` and `todo` do not change this. Do not ask for a decision, dispatch rework, or start a new review just for these findings.
+- **Confirmed blocker:** batch fixes in one scoped `relay-implementer` task per round. Give it each finding verbatim and its closure condition. Ask the user only if a fix needs a decision or you would leave a blocker unfixed. The user may choose a fix, reject it with a reason, or explicitly accept the specific risk with a verifiable bound. Record who decided, the reason or quote, and any bound.
+- **Disputed blocker:** use the shared policy's one targeted recheck and decision request. Do not send the same unresolved dispute back through both lenses.
 
-After rework, re-run step 6 if the implementation changed, step 7 if runtime behaviour changed and the step applies, and step 8 on the rework. Then take a fresh snapshot, `CURRENT`, and run a **delta re-review**: both reviewers again in one batch, `context` carrying `PROFILE`, the step 10 inputs, today's date, and the tree ids `REVIEWED` and `CURRENT`. Each reviewer's `task` carries every finding its lens raised that is not yet `closed`, verbatim, with its resolution: fixed (what changed), deferred with its reason, accepted with the user's quote and bound, or rejected with the user's reason. For a bound that ends at a release or another named event, add current evidence of whether it has happened (the release or tag itself, the tracker item), or say you could not get it; the policy treats an unverified bound as not holding. Each reviews only `git diff REVIEWED CURRENT`, gives each carried finding the policy's state and current blocking determination, and reports what the rework broke. A carried finding left without a state or a blocking determination makes the round incomplete, as in step 10. New findings, and carried ones still `(blocking)`, go through this step again; then `CURRENT` becomes `REVIEWED`.
+After rework, re-run step 6 if the implementation changed, step 7 if runtime behaviour changed and the step applies, and step 8 if the rework affects docs. Snapshot the result as `CURRENT` and compare it to `REVIEWED`. Verify each fix using its agreed closure condition and record the evidence; a focused proof can close it without another verdict on that finding.
 
-Nothing reaches step 12 unreviewed: any worktree change after the last review (rework, docs-sync, a conflict resolution) gets a delta re-review. After three delta rounds without convergence, stop and show the user the open findings.
+- **Substantive changes** (including changed behaviour, contracts, actionable docs, examples, or what tests prove): send `git diff REVIEWED CURRENT` to both lenses in one batch with the step 10 inputs, both snapshot IDs, today's date, and findings with their IDs, dispositions and evidence. Ask for new regressions from the delta and reassessment of findings not yet closed. Include closed findings for deduplication and reopen them only on new material evidence. If the base or governing inputs have changed, run a full review instead. Missing required verdicts or dispositions make the review incomplete.
+- **Meaning-preserving prose only:** record the compared lines and why their meaning is unchanged. Use a focused check; do not dispatch both lenses. If you cannot demonstrate that the edits preserve meaning, treat them as substantive.
+- **No content change:** do not dispatch a delta review. Reassess only findings affected by new evidence, a decision, or an acceptance bound that no longer holds.
+
+Advance `REVIEWED` after checking the delta, even if there are still blockers. Before step 12, check applicable risk bounds against today's date or current evidence of the named event; an expired or unverified bound does not hold. Proceed only when the current snapshot has been checked and no blocker or blocker decision remains open. If rework makes no progress on a blocker, or three delta rounds leave blockers open, ask the user for a decision as above. The limit never clears a blocker. Do not repeat a review round without a substantive change or new material evidence.
 
 ### 12. Commit and PR/MR
 **Confirm with the user first** (`ask`); this pushes a branch and opens a PR/MR.

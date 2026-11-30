@@ -66,6 +66,8 @@ A finding is `(blocking)` only when **all** of these hold:
 
 Everything else is `(non-blocking)`, whatever its severity. Severity ranks findings; it does not decide blocking. A reachable, material defect blocks whatever its lens, label, or category.
 
+For each blocker, name the affected path and material consequence, and state what evidence would close it: for example, the expected result of a focused check or the trace that would show the path is guarded. Do not prescribe a particular implementation when more than one would satisfy that condition.
+
 ## Non-blocking by default
 
 - **Accepted residual risk.** An explicit decision by someone with standing accepts this specific risk and states its bound (which inputs or paths, which consequence, for how long). It stays non-blocking while the verified behaviour stays inside that bound. Behaviour outside the bound, or a consequence the decision did not name, is not covered. A resolved thread, an author's "won't fix" or "this is fine", a PR/MR description, or a fix claim is not acceptance.
@@ -73,18 +75,29 @@ Everything else is `(non-blocking)`, whatever its severity. Severity ranks findi
 - **Meaning-preserving wording.** Rephrasing that keeps the meaning, order, and requirements of the text is not a contradiction and usually not a finding. At most a `nitpick (non-blocking)`.
 - **Docs and comments are judged on consequence.** An inaccurate claim blocks when a reader who relies on it would act wrongly or unsafely (a wrong limit, a security property that does not hold, a command that fails or does damage, a contradicted acceptance criterion). An inaccuracy with no such consequence is non-blocking.
 
+Non-blocking findings are advisory, regardless of label. Report them, but do not require a fix, a decision, or a re-review for them. A later finding can block if new evidence meets the blocking test.
+
 ## Re-reviews
 
 The context may carry earlier findings, each with its ID or link, its original text and evidence, and how it was disposed of, and the current date. For a delta review it also carries a baseline and a current id (tree or commit).
 
 - **Delta.** Review only `git diff <baseline> <current>`. Do not relitigate unchanged code. A delta that makes unchanged code newly reachable, or breaks its contract, is in scope. The orchestrator gives a delta only when the base is unchanged since the baseline review; otherwise it asks for a full review. An empty delta (the same head or tree) is an earlier-findings-only round: reassess every earlier finding and report no new ones.
-- **State.** Give every earlier finding one state, with `path:line` evidence: `closed`, `partly closed`, `open`, `accepted`, or `rejected`. Never infer `accepted` or `rejected` from a resolved thread, a reply, or author text. A resolved thread whose defect is still in the code is `open`. A deferral (left for later, with a reason) is not acceptance: a deferred finding is `open`. `closed` needs evidence that the defect is gone; a finding you could not reassess from the evidence you were given is not `closed`: say what is missing.
+- **Focused check.** A result on the current snapshot that directly proves the closure condition is enough to close a finding. Cite the result and the path it covers. A generic green gate or a fix claim is not proof. A meaning-preserving prose edit needs only a comparison that confirms the meaning is unchanged; changes to claims, instructions, requirements, examples, or other consumer contracts are substantive. If in doubt, review the delta. Closing a finding does not substitute for reviewing substantive rework for regressions.
+- **State.** Give every earlier finding one state, citing the current code (`path:line`) or direct verification evidence: `closed`, `partly closed`, `open`, `accepted`, or `rejected`. Never infer `accepted` or `rejected` from a resolved thread, a reply, or author text. A resolved thread whose defect is still in the code is `open`. A deferral (left for later, with a reason) is not acceptance: a deferred finding is `open`. `closed` needs evidence that the defect is gone; a finding you could not reassess from the evidence you were given is not `closed`: say what is missing.
   - `accepted` only when the disposition records an acceptance that meets the bar above and its bound verifiably still holds: a date against the current date in the context, a release or another named event against current evidence of it in the context. A bound you cannot verify that way is not holding: the finding is `open`, and say what evidence is missing.
   - `rejected` only when the disposition records that someone with standing rejected the finding as wrong, with the reason. A rejection needs no bound and is not acceptance of a risk; keep it distinct from `accepted`.
 - **Current blocking determination.** Decorate every earlier finding `(blocking)` or `(non-blocking)` by applying the [blocking test](#blocking) to the current code and evidence. Its earlier decoration decides nothing. `closed`, `accepted` and `rejected` findings do not block. An `open` or `partly closed` one blocks only if what remains meets all four conditions now: a verified control, an acceptance that now covers it, or a path that is now `contrived` makes it non-blocking, and new evidence that it is reachable and material makes an earlier non-blocking finding block.
 - **Reopening.** Reopen an `accepted` finding when its bound has passed (a date, a release, or another end it states) or cannot be verified, with or without a code change, or on new material evidence from the delta: behaviour now outside the accepted bound, or a consequence the acceptance did not name. Reopen a `rejected` finding only on new material evidence that the rejection's reason does not answer. Cite that evidence. Otherwise it keeps its state.
 - **Same cause.** Code that moved keeps its findings. A defect with the same root cause as an earlier finding is that finding at its new `path:line`, not a new one, in a delta or a full re-review.
 - **New findings.** In a delta review, report as new only what the delta introduced or newly exposed; evidence tables cover the delta only.
+
+## Resolving disagreements
+
+The orchestrator records one disposition per root cause. Compare both lenses' evidence against the blocking test, not their votes: one lens can establish a blocker, and a `(blocking)` label alone cannot. If the evidence already settles the matter, cite it and proceed. Keep both views visible when they disagree.
+
+When the evidence conflicts on whether a finding blocks or is closed, identify the disputed fact and check it once on the current snapshot. Use a focused check or, if specialist judgment is needed, ask only the relevant reviewer about that fact and give them both views. Count a delta review that already addressed that fact as the recheck. If there is no check that could settle it, or it remains disputed after the check, make one request to the user or another maintainer with standing. Include the path, consequence, both views, what was checked, and your recommendation. Ask them to choose a fix, reject the finding with a reason grounded in evidence, or explicitly accept the risk with a verifiable bound. Combine disputes into one request when possible.
+
+Until the decision is made or the fix is verified, do not mark a disputed blocker closed, give a `ship` verdict, or post a review with an unresolved verdict. A reasoned rejection or a verified acceptance resolves the dispute without another reviewer vote. Do not repeat the same check or reopen a settled finding without new material evidence, or an acceptance bound that has expired or can no longer be verified.
 
 ## Comment limits
 
