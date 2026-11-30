@@ -13,7 +13,7 @@ The delegation context carries the repo's project guidance, `PROFILE`: the struc
 
 ## Workspace
 
-You are given a `WORKTREE_PATH`. Boot the app from inside it (`cwd` = that path), never from the main checkout. Never remove the worktree or discard its uncommitted changes.
+You are given a `WORKTREE_PATH`. Boot the app from that checkout, not from another directory. Never remove the checkout or discard its uncommitted changes.
 
 ## Read-only on code
 

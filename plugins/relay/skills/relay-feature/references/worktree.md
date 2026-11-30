@@ -1,8 +1,25 @@
-# Worktree isolation
+# Select the working checkout
 
-Shared by `relay-feature` and `relay-implement`. Implementation happens in a **git worktree**, never the user's checkout, so several sessions can run on one repo and a half-finished change never blocks the user's `git status`.
+Shared by `relay-feature`, `relay-bug`, and `relay-implement`. Reuse a linked Git worktree or a checkout already selected for the change. Create an isolated worktree only when starting from the main checkout without such a selection.
 
-A profile `## Worktree` section, or a worktree convention stated in `AGENTS.md` / `CLAUDE.md`, overrides every default below (base branch, branch name, directory, post-create copies, extra cleanup).
+## Select before creating
+
+Run this probe from the launch directory. If Git cannot identify the checkout, stop rather than guessing a path. If the user or launch context explicitly assigned the current checkout to this change, pass its resolved Git checkout root as `SELECTED_CHECKOUT` for this probe; otherwise leave it unset. Do not search for or create a workspace through the launcher.
+
+```bash
+CHECKOUT="$(git rev-parse --show-toplevel)" || exit 1
+GIT_DIR_PATH="$(git rev-parse --absolute-git-dir)" || exit 1
+COMMON_DIR="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 1
+if [ "$GIT_DIR_PATH" != "$COMMON_DIR" ] || [ "$CHECKOUT" = "${SELECTED_CHECKOUT:-}" ]; then
+    printf 'reuse %s\n' "$CHECKOUT"
+else
+    printf 'create\n'
+fi
+```
+
+- **Reuse:** Record the printed absolute path as `WORKTREE_PATH` and mark it as reused. Keep the current topic branch and existing edits. If the checkout is on the delivery base or detached, use `git switch -c <topic>` in `WORKTREE_PATH`, using the repo's branch naming convention (default `worktrees/<slug>`). Branch from the current `HEAD`; if switching fails, stop. Skip worktree creation, post-create hooks, and worktree cleanup.
+- **Create:** Use the recipe below and record that Relay created the worktree. A profile `## Worktree` section, or a worktree convention in `AGENTS.md` / `CLAUDE.md`, overrides this creation recipe, not the reuse decision.
+- Resolve `BASE` for either path from the repo's delivery settings or the remote default below. Do not use the reused topic branch or its upstream as the review base.
 
 ## Create
 
@@ -30,7 +47,8 @@ echo "$WORKTREE_PATH"
 
 ## Work inside it
 
-- Every `bash` call: `cwd=WORKTREE_PATH`. Every read/edit/write: an absolute path under `WORKTREE_PATH`.
+- Keep the same `WORKTREE_PATH` for every phase, including rework, the gate, review, and delivery. Dispatch specialist `task` agents with that path in their context; do not launch them in a new workspace.
+- Start each repo shell command in `WORKTREE_PATH` (for example, `cd "$WORKTREE_PATH" && …` if the tool has no `cwd` option). Target repository reads and edits under that path.
 - Repo wrappers (`bin/check`, `make`, `npm run`) resolve the repo root themselves; run them from inside the worktree.
 - If the profile says the change may touch container/compose definitions, isolate the compose stack per the profile (usually `COMPOSE_PROJECT_NAME=<slug>`).
 
@@ -62,7 +80,7 @@ Note each printed id in your own notes: shell variables and functions may not su
 
 ## Cleanup (orchestrator only)
 
-Only the orchestrator removes the worktree, and only after the user says the work is merged or abandoned. **Sub-agents never run any of this**; their work is usually uncommitted, and removal destroys it irrecoverably (no trash, no git object).
+Only the orchestrator removes a worktree Relay created in this run, and only after the user says the work is merged or abandoned. Skip this section for reused checkouts; their owner handles cleanup. **Subagents never run any of this**; removal destroys uncommitted work.
 
 ```bash
 # from the main checkout

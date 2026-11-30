@@ -97,7 +97,7 @@ Only if tickets drive this repo's work. Read by the `relay-feature` and `relay-b
 
 ## Worktree
 
-Only if the defaults in `skill://relay-feature/references/worktree.md` do not fit.
+Only if the defaults in `skill://relay-feature/references/worktree.md` do not fit. These commands apply only when Relay needs a new worktree, not when it reuses a checkout.
 
 - **Branch / directory**: <e.g. `worktrees/<slug>` both>
 - **Create command**: <e.g. `wtp add -b worktrees/<slug> --quiet`>

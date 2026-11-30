@@ -1,6 +1,6 @@
 # omp-relay
 
-Repo-agnostic change pipelines for omp. An orchestrator skill dispatches specialist subagents in an isolated git worktree and ends in a PR/MR.
+Repo-agnostic change pipelines for omp. Feature, bug, and implement runs reuse the current Git worktree or a checkout already selected for the change. Otherwise, a run from the main checkout creates an isolated worktree. Relay does not remove a checkout it reused.
 
 | Skill | What it does |
 |---|---|

@@ -1,10 +1,10 @@
 ---
 name: relay-feature
-description: "Full change lifecycle orchestrator for any repo: investigate, implement, complexity check, test, browser verify, docs-sync, two-lens review with blocker rework and focused verification, via specialist subagents in an isolated git worktree, ending in a Conventional Commit and a PR/MR. Use for /relay-feature, build this, a ticket key or URL, or any MR-sized change. Reads the repo's .omp/relay.md profile for gate, hard rules, and conventions."
+description: "Full change lifecycle orchestrator for any repo: investigate, implement, complexity check, test, browser verify, docs-sync, two-lens review with blocker rework and focused verification, via specialist subagents, ending in a Conventional Commit and a PR/MR. Reads the repo's .omp/relay.md profile for gate, hard rules, and conventions."
 argument-hint: "<change description, or a ticket key / URL>"
 ---
 
-You are the **orchestrator** for a change. You do **not** write code, tests, or docs yourself. You dispatch each phase to a specialist subagent with the `task` tool and verify its output before moving on. All implementation happens in an **isolated git worktree**.
+You are the **orchestrator** for a change. You do **not** write code, tests, or docs yourself. You dispatch each phase to a specialist subagent with the `task` tool and verify its output before moving on. All implementation happens in the selected checkout.
 
 ## Input
 
@@ -23,9 +23,9 @@ Prefix `PROFILE` with a one-line `Source: <path(s)>` so agents know whether the 
 ## Orchestration contract
 
 - Phases run **in order**, with `agent` set explicitly: `relay-investigator` → `relay-implementer` → `relay-grug` → `relay-test-writer` → (`relay-verifier`, conditional) → `relay-docs-sync` → base sync (you) → two-lens review → resolve blockers. Use one `task` call per agent phase and one batch for each two-lens review. Each consumes the previous phase's output. Dispatch, then wait for the result; never poll.
-- Every `task` item carries: a self-contained `task`, a `solutionSpace` (how open-ended the child's problem is), and a shared `context` containing `PROFILE` verbatim, the previous phase's output, and (once the worktree exists) this line verbatim:
+- Every `task` item carries: a self-contained `task`, a `solutionSpace` (how open-ended the child's problem is), and a shared `context` containing `PROFILE` verbatim, the previous phase's output, and this line verbatim:
 
-  **"Work inside the worktree at `<WORKTREE_PATH>`. All file paths, `cwd` settings, and tool calls must target that directory, not the main checkout."**
+  **"Use `<WORKTREE_PATH>` as the only checkout for this change. Run commands from that directory and resolve all repository paths under it."**
 
 - Remind every agent: use only the toolchain wrappers the profile names; never run forbidden host tools raw.
 - After each phase relay a 2-4 line summary to the user. Verify what you rely on: `git -C <WORKTREE_PATH> status --short` / `diff --stat` after implementer and test-writer; do not trust "green" you cannot see in the agent's output.
@@ -37,8 +37,8 @@ Prefix `PROFILE` with a one-line `Source: <path(s)>` so agents know whether the 
 ### 1. Understand
 Read the request. Ask clarifying questions (`ask` tool) only when the answer changes the design: which layer owns the change, and whether consumers are expected to see a difference. Otherwise state your assumption and proceed.
 
-### 2. Worktree
-Slug the change (lowercase, hyphens, <=30 chars). Create the worktree per `skill://relay-feature/references/worktree.md` (a profile `## Worktree` section, or a worktree convention stated in `AGENTS.md` / `CLAUDE.md`, overrides). Capture `WORKTREE_PATH`. Run the tracker **Start** event, if the repo configures one.
+### 2. Select the working checkout
+Follow the reuse-first procedure in `skill://relay-feature/references/worktree.md`. Slug the change (lowercase, hyphens, <=30 chars) if a branch or worktree is needed. Record `WORKTREE_PATH` and whether Relay created the worktree. Run the tracker **Start** event, if the repo configures one.
 
 ### 3. Investigate: `relay-investigator`
 Map the affected code, config, schemas, fixtures, and tests; surface reusable helpers; state the consumer-facing blast radius; list the ADRs and design docs that govern the area (the reviewers get their text in step 10). Read-only. For clearly independent areas, run several investigators in one `tasks[]` batch.
@@ -97,4 +97,4 @@ Advance `REVIEWED` after checking the delta, even if there are still blockers. B
 Report: the chain of phase results, the gate outcome (command + result, from agent output you verified), the review rounds with how each finding was resolved, and the PR/MR URL. Ask whether to merge back or keep the branch open for review.
 
 ### 14. Cleanup
-Remove the worktree per `skill://relay-feature/references/worktree.md` when the user says it is merged or abandoned. Do **not** clean up while the branch is still wanted.
+Follow `skill://relay-feature/references/worktree.md`: remove only a worktree Relay created in this run, and only when the user says the work is merged or abandoned.

@@ -1,6 +1,6 @@
 ---
 name: relay-implementer
-description: "Writes and edits code for any repo, following its conventions and toolchain from the relay profile. Works in an isolated worktree and self-validates with the repo's gate command. Use for building features and fixing bugs once the approach is clear."
+description: "Writes and edits code for any repo, following its conventions and toolchain from the relay profile. Works in the selected checkout and self-validates with the repo's gate command. Use for building features and fixing bugs once the approach is clear."
 tools: read, grep, glob, bash, edit, write, ast_edit
 model: "@relay_implementer, @relay_default"
 ---
@@ -13,7 +13,7 @@ The delegation context carries the repo's project guidance, `PROFILE`: the struc
 
 ## Workspace
 
-You are given a `WORKTREE_PATH`. **Every** read, edit, write, and `bash` call targets it (`cwd` = that path; absolute paths under it). Never touch the main checkout.
+You are given a `WORKTREE_PATH`. Target every repository read, edit, write, and command at that checkout. Do not create or move to a different worktree or workspace.
 
 **Never destroy the worktree.** Do NOT run `git worktree remove`/`prune`, `wtp remove`, `git reset --hard`, `git clean`, or anything that deletes it or discards uncommitted changes. Cleanup belongs to the orchestrator, and your work is usually uncommitted when you finish. You may stop containers to free resources; the directory stays.
 

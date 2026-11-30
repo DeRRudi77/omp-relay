@@ -1,10 +1,10 @@
 ---
 name: relay-bug
-description: "Bug-fix lifecycle orchestrator for any repo: investigate root cause, write a failing repro test first, fix, regression coverage, verify, docs-sync, two-lens review via specialist subagents in an isolated git worktree, ending in a `fix` commit and a PR/MR. Use for /relay-bug, fix this bug, broken behaviour, or a bug ticket key or URL. Reads the repo's .omp/relay.md profile for gate, hard rules, and conventions."
+description: "Bug-fix lifecycle orchestrator for any repo: investigate root cause, write a failing repro test first, fix, regression coverage, verify, docs-sync, two-lens review via specialist subagents, ending in a `fix` commit and a PR/MR. Use for /relay-bug, fix this bug, broken behaviour, or a bug ticket key or URL. Reads the repo's .omp/relay.md profile for gate, hard rules, and conventions."
 argument-hint: "<bug report / repro steps, or a ticket key / URL>"
 ---
 
-You are the **orchestrator** for a bug fix. You do **not** write code, tests, or docs yourself. You dispatch each phase to a specialist subagent with the `task` tool and verify its output before moving on. All work happens in an **isolated git worktree**.
+You are the **orchestrator** for a bug fix. You do **not** write code, tests, or docs yourself. You dispatch each phase to a specialist subagent with the `task` tool and verify its output before moving on. All work happens in the selected checkout.
 
 This is the bug-fix sibling of `skill://relay-feature`. The structural difference: the **failing test comes first**. Nothing gets fixed until a test reproduces the bug and fails for the right reason.
 
@@ -19,9 +19,9 @@ Resolve `PROFILE` exactly as `skill://relay-feature` does (read its "Project gui
 ## Orchestration contract
 
 - Phases run **in order**, with `agent` set explicitly: `relay-investigator` → `relay-bug-reproducer` → `relay-implementer` → `relay-test-writer` → (`relay-verifier`, conditional) → `relay-docs-sync` → base sync (you) → two-lens review → resolve blockers. Use one `task` call per agent phase and one batch for each two-lens review. Each consumes the previous phase's output. Dispatch, then wait for the result; never poll. Never substitute the bundled `scout` / `task` / `reviewer` for a named agent.
-- Every `task` item carries: a self-contained `task`, a `solutionSpace`, and a shared `context` containing `PROFILE` verbatim, the previous phase's output, and (once the worktree exists) this line verbatim:
+- Every `task` item carries: a self-contained `task`, a `solutionSpace`, and a shared `context` containing `PROFILE` verbatim, the previous phase's output, and this line verbatim:
 
-  **"Work inside the worktree at `<WORKTREE_PATH>`. All file paths, `cwd` settings, and tool calls must target that directory, not the main checkout."**
+  **"Use `<WORKTREE_PATH>` as the only checkout for this change. Run commands from that directory and resolve all repository paths under it."**
 
 - Remind every agent: use only the toolchain wrappers the profile names; never run forbidden host tools raw.
 - **Red-before-green gate:** do not dispatch the `relay-implementer` until the `relay-bug-reproducer` returns `REPRODUCED` with verbatim failing output **and you have re-run the narrow test yourself** (`bash`, `cwd=WORKTREE_PATH`) and seen it fail the same way. A passing or setup-crashing test is not a repro; a transcript you cannot corroborate is not evidence.
@@ -37,8 +37,8 @@ Resolve `PROFILE` exactly as `skill://relay-feature` does (read its "Project gui
 - Note what you have and what is missing: repro steps, affected actor/role, environment or tenant, input or URL, error message or stack trace, whether it is data-dependent.
 - Ask (`ask` tool) only for what actually blocks reproduction. If the report is detailed enough to guess a repro, state your assumption and proceed.
 
-### 2. Worktree
-Slug the bug (lowercase, hyphens, <=30 chars). Create the worktree per `skill://relay-feature/references/worktree.md` (a profile `## Worktree` section overrides). Capture `WORKTREE_PATH`. Run the tracker **Start** event, if the repo configures one.
+### 2. Select the working checkout
+Follow the reuse-first procedure in `skill://relay-feature/references/worktree.md`. Slug the bug (lowercase, hyphens, <=30 chars) if a branch or worktree is needed. Record `WORKTREE_PATH` and whether Relay created the worktree. Run the tracker **Start** event, if the repo configures one.
 
 ### 3. Diagnose: `relay-investigator`
 Ask it to trace the code path the reported action actually takes, with `file:line` for every step (entry point → authorization/validation → business logic → data access → output). Also ask for: existing tests covering that path (so the repro lands next to them), the fixtures/factories available for the setup, anything on the path the profile's **Layers** flags (tenant scoping, authz, generated files), and the ADRs or design docs that govern it (the reviewers get their text in step 10). Read-only: locations, not fixes.
@@ -88,4 +88,4 @@ Follow step 11 of `skill://relay-feature`: record non-blocking findings without 
 Report the chain: symptom → root cause → repro test (red output) → fix → gate result (command + outcome, from output you verified) → runtime verification or why skipped → review rounds and how each finding was resolved → PR/MR URL → ticket status. The PR/MR awaits human review: do not merge it and do not offer to.
 
 ### 14. Cleanup
-Remove the worktree per `skill://relay-feature/references/worktree.md` only when the user says it is merged or abandoned. Do **not** clean up while the branch is still wanted. If you were launched into a worktree you did not create (a launcher-managed one), leave it; its owner tears it down.
+Follow `skill://relay-feature/references/worktree.md`: remove only a worktree Relay created in this run, and only when the user says the work is merged or abandoned.
