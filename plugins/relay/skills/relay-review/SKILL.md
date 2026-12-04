@@ -95,6 +95,9 @@ New findings go on the PR/MR as **inline comments on the diff lines**, each one 
 1. **Map each new finding to the diff at the tuple.** A finding anchors inline only if its line is in a diff hunk: an added line (its new line number), a context line (its old and new line numbers, read from the hunk), or a removed line (`old:`, its old line number). Findings with no line, or on lines outside the hunks, go in the summary body, in the same Conventional Comment format, prefixed with their `path` in backticks.
 2. **Post at most five new comments**, inline and summary-body findings together, counted after merging and after dropping earlier findings. Fill the five blocking first, most severe first, then non-blocking. Findings over the limit stay in chat. The summary names every unposted blocking one, one line each with its `path[:line]` and subject, and one line counts the rest: `Not posted: <n> more findings, <m> of them blocking`.
 3. **Write the summary body**: the summary-body findings; the scope named above with its reason, the head and merge base reviewed, and who confirmed the baseline if used; the earlier findings, one line for each not closed (`<ID> <link, if any> <state> (<blocking | non-blocking>)`) and one `Closed: <ID> <link, if any>, ...` line, so no earlier finding clears silently; the unposted blockers; and the verdict as text counting every blocker: new ones posted, new ones not posted, and earlier ones still blocking, each with its ID and link. For example `needs work: 3 new blocking (1 not posted), 1 earlier still blocking (E2 <link>)`. `ship` only when none remain.
+
+   **Mark each posted body** with a blank line followed by `:robot: <model name>` as its last paragraph, for example `:robot: Claude Opus`. Name the model preparing the final review, not the PR/MR author or the account posting it. Omit provider prefixes and thinking settings; if the model name is unknown, use `:robot: AI-generated`. Add the footer once per inline comment and once to the review summary, not to each finding in the summary. Include it in the preview, including any revised preview after moving a finding into the summary. Do not add it to chat-only reviews.
+
 4. **Show the user the comments, the summary, the verdict and the tuple, then confirm once** (`ask`) before posting. Posting is visible to the author and others and cannot be fully taken back. Offer post / edit / don't post. If the user said to post, skip the question. The approval covers exactly that text at that tuple. If an edit drops or changes a comment, recompute the unposted lines and the verdict from the full list, and show the result before posting. Leaving a blocker unposted does not change its disposition; an explicit decision follows the shared policy.
 5. **Revalidate before every write.** Immediately before each write:
    - capture the tuple again;
@@ -107,9 +110,9 @@ New findings go on the PR/MR as **inline comments on the diff lines**, each one 
 
      ```bash
      gh api -X POST repos/<owner>/<repo>/pulls/<n>/reviews --input review.json
-     # {"commit_id": "<head sha>", "event": "COMMENT", "body": "<summary>",
-     #  "comments": [{"path": "a.py", "line": 42, "side": "RIGHT", "body": "issue (blocking): ..."},
-     #               {"path": "b.py", "line": 7, "side": "LEFT", "body": "question (non-blocking): ..."}]}
+     # {"commit_id": "<head sha>", "event": "COMMENT", "body": "<summary>\n\n:robot: Claude Opus",
+     #  "comments": [{"path": "a.py", "line": 42, "side": "RIGHT", "body": "issue (blocking): ...\n\n<discussion>\n\n:robot: Claude Opus"},
+     #               {"path": "b.py", "line": 7, "side": "LEFT", "body": "question (non-blocking): ...\n\n<discussion>\n\n:robot: Claude Opus"}]}
      ```
 
      If the API rejects a comment (HTTP 422, line not in the diff), check the reviews list that no review was created, move that finding to the summary body, and ask again as above; it still counts toward the five.
@@ -117,10 +120,11 @@ New findings go on the PR/MR as **inline comments on the diff lines**, each one 
 
      ```bash
      glab api -X POST projects/<id>/merge_requests/<iid>/discussions --input discussion.json
-     # {"body": "issue (blocking): ...", "position": {"position_type": "text",
+     # {"body": "issue (blocking): ...\n\n<discussion>\n\n:robot: Claude Opus", "position": {"position_type": "text",
      #  "base_sha": "<base_commit_sha>", "start_sha": "<start_commit_sha>", "head_sha": "<head_commit_sha>",
      #  "old_path": "a.py", "new_path": "a.py", "old_line": 40, "new_line": 42}}
-     glab api -X POST projects/<id>/merge_requests/<iid>/notes --input note.json    # {"body": "<summary>"}
+     glab api -X POST projects/<id>/merge_requests/<iid>/notes --input note.json
+     # {"body": "<summary>\n\n:robot: Claude Opus"}
      ```
 
      Never create or publish draft notes: bulk publication publishes every pending draft of your account on the MR, including ones this review did not write. If GitLab rejects a position (HTTP 400), the discussions before it stay posted: move that finding to the summary body, and ask again as above for the rest; it still counts toward the five.
