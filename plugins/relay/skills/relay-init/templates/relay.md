@@ -45,12 +45,20 @@ Non-negotiable for the implementer.
 
 `relay-threat-reviewer` and `relay-consumer-reviewer` use these rows to set severity for matching findings, independently of category and reachability. For PR/MR review, the profile comes from the base branch.
 
-Blocking follows `skill://relay-review/references/review-policy.md`, not a severity floor. A finding blocks only with concrete evidence of a reachable, material defect outside any explicitly accepted risk bound. A row here neither creates nor waives a blocker.
+Blocking follows `skill://relay-review/references/review-policy.md`, not a severity floor. A finding blocks only with concrete evidence of a reachable, material defect in the change's scope, outside any explicitly accepted risk bound. A row here neither creates nor waives a blocker.
 
 | Finding | Severity |
 |---|---|
 | <e.g. behaviour change with no test> | critical |
 | <e.g. new config key undocumented> | high |
+
+## Review examples
+
+Optional. Calibrates how the two reviewers apply the blocking test to similar findings. It cannot override the blocking test or the scope rule in `skill://relay-review/references/review-policy.md`, and an example alone never makes a finding block.
+
+- **Blocking**: <e.g. a migration drops a column the API still reads>. Why: <reachable data loss the change introduces>
+- **Non-blocking**: <e.g. a helper name that no longer matches what it does>. Why: <no consumer acts on it>
+- **Borderline**: <e.g. a new log line that includes a user's email>. Why: <which way it goes in this repo, and the reason>
 
 ## Complexity hot spots
 
@@ -88,12 +96,13 @@ Only if the changed surface can be exercised at runtime (read by the `relay-veri
 
 ## Tracker
 
-Only if tickets drive this repo's work. Read by the `relay-feature` and `relay-bug` skills per `skill://relay-feature/references/tracker.md`; leave out any event you do not want synced.
+Use this section if tickets drive this repo's work or if Relay can file review follow-ups. See `skill://relay-feature/references/tracker.md`. Leave out events the repo does not use.
 
 - **Detect**: <ticket key pattern and/or URL pattern>
 - **Fetch**: <tool(s) that read a ticket and its comments, e.g. an MCP server's get-issue / list-comments>
 - **Start**: <status to set when work begins, or omit>
 - **Review**: <comment the PR/MR URL and set status "<name>", or omit>
+- **Follow-up**: <tool that creates an issue, and the team/project and labels to set, for out-of-scope review findings the user agrees to file; or omit>
 
 ## Worktree
 

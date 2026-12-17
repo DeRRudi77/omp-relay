@@ -105,8 +105,8 @@ Budget: ~200 words of prose. One short paragraph of why, then tight bullets. The
    - **A configured PR/MR recipe replaces everything below.** Run it.
    - Otherwise pick the forge from `git remote get-url origin`: GitHub → `gh pr create`; GitLab → `glab mr create`; Gitea/Forgejo → a mounted Gitea MCP's create-pull-request, if any; anything else → the API tool the user has, or the "create pull request" URL that `git push` prints.
    - **If the CLI fails** (not installed, not authenticated, or `glab` rejecting the remote because `~/.ssh/config` rewrites the host), use the forge's API instead of fighting it: `gh api -X POST repos/<owner>/<repo>/pulls -f head=<branch> -f base=<base> -f title=... -f body=...`, or `glab api -X POST "projects/<url-encoded-path>/merge_requests" -f source_branch=<branch> -f target_branch=<base> -f title=... -f description=...` (`%2F` for each `/` in the path). Pass multi-line bodies through a heredoc into a variable. Tell the user which path you took.
-6. Title: the lead commit's subject, or one line spanning the commits. Description: the why, then a short bullet list. Include whatever the calling skill required.
-7. Link the ticket if there is one: a key in the branch name or commits, or one the caller passed. Fetch its title or URL only if you need it, using the tools the repo's `## Tracker` section names (`skill://relay-feature/references/tracker.md`). No ticket, no line; never invent a reference.
+6. Title: the lead commit's subject, or one line spanning the commits. Description: the why, then a short bullet list. Include whatever the calling skill required. Keep its **Open review findings** and **Follow-ups** lists separate, preserving any issue links. Never put an out-of-scope security finding in the title or description, even if a list carries one; per the review policy's Scope section it stays in chat for the repo's security channel.
+7. Link the ticket if there is one: a key in the branch name or commits, or one the caller passed. Fetch its title or URL only if you need it, using the tools the repo's tracker settings name (`skill://relay-feature/references/tracker.md`). No ticket, no line; never invent a reference.
 8. End the description with the attribution footer, when the setting calls for one ([Attribution](#attribution)).
 9. Report the PR/MR URL, then go to Phase 3. Mention the pipeline only if it is the first run of a new job or expected to fail.
 
@@ -164,7 +164,7 @@ cc: <@U0123ABCD> <!subteam^S0123ABCD>
 ```
 
 1. Line 1: the format, with the URL and sign-off filled in. With `sign-off: none`, drop `{sign-off}` and the space before it.
-2. Line 2, always: a short description of the change, written for someone deciding whether to open the link. One to three sentences, at most ~60 words: what changes and why, plus a merge-order dependency or deploy step if there is one. Write it from the PR/MR's why paragraph, not as a copy of the description. Slack mrkdwn, not Markdown: no headings, no tables; backticks are fine. No open review findings, no attribution footer. Run it through the **Prose pass** skill when one is set.
+2. Line 2, always: a short description of the change, written for someone deciding whether to open the link. One to three sentences, at most ~60 words: what changes and why, plus a merge-order dependency or deploy step if there is one. Write it from the PR/MR's why paragraph, not as a copy of the description. Slack mrkdwn, not Markdown: no headings, no tables; backticks are fine. Omit the review findings, follow-ups and attribution footer. Run it through the **Prose pass** skill when one is set.
 3. Line 3, only when `cc` is set: `cc: ` and the mentions.
 4. Send it with the mounted Slack MCP's send-message tool, using the channel ID. There is no Slack MCP or the send fails: do not try another route. Put the message in chat for the user to post.
 5. Report the message permalink in one line.
