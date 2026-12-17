@@ -4,10 +4,10 @@ Repo-agnostic change pipelines for omp. Feature, bug, and implement runs reuse t
 
 | Skill | What it does |
 |---|---|
-| `/relay-feature` | investigate → implement → complexity check → test → browser verify (when runnable) → docs-sync → merge the base branch → two-lens review (threat; consumer/docs) → resolve blockers → commit and PR/MR |
+| `/relay-feature` | investigate → implement → complexity check → test → browser verify (when runnable) → docs-sync → merge the base branch → two-lens review (threat; consumer/docs) → resolve blockers and offer non-blocking fixes or follow-up filing → commit and PR/MR |
 | `/relay-bug` | like `/relay-feature`, but a failing repro test must exist (red) before any fix is written |
 | `/relay-implement` | implement an approved plan in a worktree, no test/review/docs pipeline |
-| `/relay-review` | read-only review of a diff, branch, worktree, file, or PR/MR by two parallel reviewers (threat; consumer/docs); findings use Conventional Comments |
+| `/relay-review` | review a diff, branch, worktree, file, or PR/MR with two parallel reviewers (threat; consumer/docs), without editing code; post Conventional Comments or file configured follow-ups only with your approval |
 | `/relay-grug` | complexity review |
 | `/relay-verify` | drive a change in a real browser (omp's own isolated one) to confirm it renders, behaves, has no new console errors, and respects isolation boundaries |
 | `/relay-init` | create or refresh a repo's `.omp/relay.md` profile |
@@ -15,11 +15,15 @@ Repo-agnostic change pipelines for omp. Feature, bug, and implement runs reuse t
 
 Agents: `relay-investigator`, `relay-bug-reproducer`, `relay-implementer`, `relay-test-writer`, `relay-verifier`, `relay-threat-reviewer`, `relay-consumer-reviewer`, `relay-docs-sync`, `relay-grug`.
 
-Both lenses use the same [review policy](plugins/relay/skills/relay-review/references/review-policy.md) instead of blanket blocking floors. Category, severity and reachability are assessed separately. The profile's `Review priorities` sets severity for matching findings, not whether they block. A finding blocks only with concrete evidence of a reachable, material defect outside any explicitly accepted risk bound.
+Both lenses use the same [review policy](plugins/relay/skills/relay-review/references/review-policy.md) instead of blanket blocking floors. Category, severity and reachability are assessed separately. The profile's `Review priorities` sets severity for matching findings, not whether they block. A finding blocks only with concrete evidence of a reachable, material defect in the change's scope, outside any explicitly accepted risk bound.
 
-Non-blocking findings are recorded, not required rework. Relay batches blocker fixes and checks them against the evidence each reviewer said would close the finding. Substantive rework gets a delta review; meaning-preserving wording edits get a focused check. If reviewers still disagree after one targeted recheck, the maintainer decides whether to fix, reject with evidence, or accept a bounded risk. An unresolved blocker never clears because the review reached its round limit.
+Each finding is a Conventional Comment marked `(blocking)` or `(non-blocking)`. Out-of-scope findings, as the policy's Scope section defines them, are non-blocking follow-ups; security ones stay in chat for your security channel. A complete review with no pending blocker decision ends with `ship` or `needs work`. See the policy's [Scope](plugins/relay/skills/relay-review/references/review-policy.md#scope), [Comment format](plugins/relay/skills/relay-review/references/review-policy.md#comment-format) and [Verdict](plugins/relay/skills/relay-review/references/review-policy.md#verdict) sections.
+
+Non-blocking findings do not require rework. Once no blockers or blocker decisions remain open, `/relay-feature` and `/relay-bug` ask once which in-scope non-blocking findings to fix and, if the tracker configures the **Follow-up** event, which out-of-scope findings to file as issues. Relay asks only when there is something to choose and defaults to none. Relay batches blocker fixes and checks them against the evidence each reviewer said would close the finding. Substantive rework gets a delta review; meaning-preserving wording edits get a focused check. If reviewers still disagree after one targeted recheck, the maintainer decides whether to fix, reject with evidence, or accept a bounded risk. An unresolved blocker never clears because the review reached its round limit.
 
 Posting a PR/MR review requires the complete diff pinned to the merge base and head, read from local Git objects, and the complete review history. A forge-rendered diff does not establish coverage. Incomplete reviews, including when the policy cannot be loaded, are chat-only: any findings are shown without a verdict, and nothing is posted.
+
+`/relay-review` never submits a forge request for changes. It approves on the forge only if you ask and the verdict is `ship`. It lists out-of-scope findings as follow-ups and files them only if you choose them and the repo configures the **Follow-up** event.
 
 Posted review comments and summaries end with a robot emoji and the AI model’s name, for example `:robot: Claude Opus`.
 
@@ -70,11 +74,13 @@ Run `/reload-plugins` in a running session.
 
 The plugin has no settings of its own. omp's plugin settings (`omp plugin config`) are for extension modules; skills are plain markdown and cannot read them, and the things that vary here (gate command, PR recipe, tracker) differ per repo anyway. Everything lives in `<repo>/.omp/relay.md`, which the skills and agents read first. Without it they fall back to the repo's `AGENTS.md` / `CLAUDE.md`. Run `/relay-init` to draft one from the repo, or start from [the template](plugins/relay/skills/relay-init/templates/relay.md).
 
-Sections: Gate, Layers, Hard rules, Test conventions, Review priorities, Complexity hot spots, Docs map, Verify, Delivery, Tracker, Worktree, Conditional skills. All optional.
+Sections: Project, Gate, Layers, Hard rules, Test conventions, Review priorities, Review examples, Complexity hot spots, Docs map, Verify, Delivery, Tracker, Worktree, Conditional skills. All optional.
 
-Ticket trackers are not built in. A `## Tracker` section tells the skills how to detect, fetch and update tickets with whatever MCP tools you have mounted; see [tracker.md](plugins/relay/skills/relay-feature/references/tracker.md).
+Ticket trackers are not built in. A `## Tracker` section tells the skills how to detect, fetch and update tickets with whatever MCP tools you have mounted. Its optional **Follow-up** event tells Relay how to file out-of-scope findings you choose, even when the work has no source ticket. See [tracker.md](plugins/relay/skills/relay-feature/references/tracker.md).
 
 Delivery settings (`## Delivery`): commit style, base branch, base sync (`merge` by default, or `rebase`), an exact PR/MR recipe, attribution (`Assisted-by: omp:<model>` commit trailer and PR/MR footer by default; `pr-only` or `none` to cut back), an optional prose-pass skill, CI watch (on by default), how a posted plan is triggered (if it needs a trigger), and a Slack review request (off by default; name a channel to post the PR/MR link with a short description once the pipeline is green, through a mounted Slack MCP). `/relay-commit` reads them; see its `Settings` table for defaults.
+
+When `/relay-feature` or `/relay-bug` opens a PR/MR, its description lists deferred or accepted findings under **Open review findings** and out-of-scope findings under **Follow-ups**, with links to any issues filed. Out-of-scope security findings are never listed there.
 
 ## Updating
 

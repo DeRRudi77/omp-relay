@@ -71,14 +71,16 @@ Dispatch both in one `tasks[]` batch: **`relay-threat-reviewer`** (credential re
 - the text of the ADRs and design docs from step 3;
 - the target: the full change, `git diff $(git merge-base origin/<base> HEAD)` plus the untracked files `git ls-files --others --exclude-standard` lists (docs-sync's edits included), and the worktree line.
 
-Relay both verdicts and all findings verbatim, grouping duplicates by root cause. The tables can be summarised as counts (`14 claims, 1 contradicted; 3 knobs, 1 gap`). If either reviewer gives no verdict, including when it cannot load the policy, the round is incomplete. Stop and tell the user; never treat it as a pass.
+Merge both reviewers' findings, grouping duplicates by root cause, and check the merged list against the policy's **Comment format** section as step 11's format check describes before you relay anything. Then relay both verdicts and all findings verbatim apart from the label fixes and restatements that check allows. The tables can be summarised as counts (`14 claims, 1 contradicted; 3 knobs, 1 gap`). If either reviewer gives no verdict, including when it cannot load the policy, the round is incomplete. Stop and tell the user; never treat it as a pass.
 
 ### 11. Resolve findings
-Apply the installed policy's **Blocking** and **Resolving disagreements** sections. Give each root cause an ID and record the current disposition. For each blocker, record the affected path, material consequence and closure condition before sending it for rework.
+Apply the installed policy's **Scope**, **Blocking**, **Verdict** and **Resolving disagreements** sections. Give each root cause an ID and record the current disposition. For each blocker, record the affected path, material consequence and closure condition before sending it for rework.
 
-- **Non-blocking:** report the finding and record any still open under "Open review findings" with a one-line reason. Labels such as `issue` and `todo` do not change this. Do not ask for a decision, dispatch rework, or start a new review just for these findings.
+- **Non-blocking:** report the finding. Labels such as `issue` and `todo` do not change this. Leave it out of blocker rework; it is offered once, after the blockers clear (below).
+- **Out of scope** per the policy's Scope section: non-blocking, whatever a reviewer decorated it. It is a follow-up, not rework for this change. An out-of-scope security finding stays in chat, per that section: point the user to the repo's security channel; never offer it for filing or pass it to step 12.
 - **Confirmed blocker:** batch fixes in one scoped `relay-implementer` task per round. Give it each finding verbatim and its closure condition. Ask the user only if a fix needs a decision or you would leave a blocker unfixed. The user may choose a fix, reject it with a reason, or explicitly accept the specific risk with a verifiable bound. Record who decided, the reason or quote, and any bound.
 - **Disputed blocker:** use the shared policy's one targeted recheck and decision request. Do not send the same unresolved dispute back through both lenses.
+- **Format check:** once the dispositions are recorded, recheck every finding you relay against the policy's **Comment format** section: a label that can carry its final decoration (a finding now `(blocking)` under `nitpick`, `thought`, `note` or `praise` takes `issue`), exactly one status decoration, and no obligation wording. Fix the label where needed. A finding that fails in any other way (a missing or extra status decoration, severity or obligation wording in its label line or discussion) is not relayed as is: send it back once, through its agent, to the lens that wrote it, asking it to restate that finding per the Comment format section with its substance unchanged, and relay the restated text. If it still fails, the round is incomplete: give no verdict, and show the finding with its violation named. The verdict comes from these final decorations.
 
 After rework, re-run step 6 if the implementation changed, step 7 if runtime behaviour changed and the step applies, and step 8 if the rework affects docs. Snapshot the result as `CURRENT` and compare it to `REVIEWED`. Verify each fix using its agreed closure condition and record the evidence; a focused proof can close it without another verdict on that finding.
 
@@ -88,13 +90,20 @@ After rework, re-run step 6 if the implementation changed, step 7 if runtime beh
 
 Advance `REVIEWED` after checking the delta, even if there are still blockers. Before step 12, check applicable risk bounds against today's date or current evidence of the named event; an expired or unverified bound does not hold. Proceed only when the current snapshot has been checked and no blocker or blocker decision remains open. If rework makes no progress on a blocker, or three delta rounds leave blockers open, ask the user for a decision as above. The limit never clears a blocker. Do not repeat a review round without a substantive change or new material evidence.
 
+**Once no blocker or blocker decision remains open**, ask once (`ask`, default none), about whichever of these has anything to pick; skip the question when neither has:
+
+- which of the open in-scope non-blocking findings to fix. Send the picked ones to `relay-implementer` in one scoped task per "Rework goes to the implementer", then rerun steps 6-8 and check the result with the delta rules above, as for other rework. A blocker that this round raises goes through the blocker loop; non-blocking findings it raises are recorded, not offered again.
+- which out-of-scope follow-ups to file as issues through the tracker **Follow-up** event, only if the repo's tracker settings configure one, resolved as `skill://relay-feature/references/tracker.md` resolves them (the profile's `## Tracker` section or a tracker convention in `AGENTS.md` / `CLAUDE.md`). File only the ones the user picks; never file on your own.
+
+Record the unpicked non-blocking findings still open under "Open review findings" with a one-line reason.
+
 ### 12. Commit and PR/MR
 **Confirm with the user first** (`ask`); this pushes a branch and opens a PR/MR.
-- Follow `skill://relay-commit`, from inside the worktree and with the user's approval to push already given: commit, push, open the PR/MR. Its Delivery settings come from the profile; the commit type must match the real blast radius (behaviour change = `feat`/`fix`, not `chore`). Pass the deferred and accepted findings as required description content: an "Open review findings" list, one line each: subject and reason for a deferred one, subject, who accepted it and its bound for an accepted one.
+- Follow `skill://relay-commit`, from inside the worktree and with the user's approval to push already given: commit, push, open the PR/MR. Its Delivery settings come from the profile; the commit type must match the real blast radius (behaviour change = `feat`/`fix`, not `chore`). Pass the deferred and accepted findings as required description content: an "Open review findings" list, one line each: subject and reason for a deferred one, subject, who accepted it and its bound for an accepted one. Pass the out-of-scope findings next to it as a "Follow-ups" list, one line each: `path`, subject, and the issue link if one was filed; never an out-of-scope security finding.
 - Capture the URL. Run the tracker **Review** event (comment the URL, set the review status), if the input was a ticket and the repo configures one. Never block the change on it.
 
 ### 13. Finalize
-Report: the chain of phase results, the gate outcome (command + result, from agent output you verified), the review rounds with how each finding was resolved, and the PR/MR URL. Ask whether to merge back or keep the branch open for review.
+Report: the chain of phase results, the gate outcome (command + result, from agent output you verified), the review rounds with how each finding was resolved, the follow-ups filed or listed, any out-of-scope security findings with a pointer to the repo's security channel, and the PR/MR URL. Ask whether to merge back or keep the branch open for review.
 
 ### 14. Cleanup
 Follow `skill://relay-feature/references/worktree.md`: remove only a worktree Relay created in this run, and only when the user says the work is merged or abandoned.
